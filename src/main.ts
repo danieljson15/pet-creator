@@ -338,7 +338,6 @@ function applyParentMatrix(childLocal: BABYLON.Matrix, parentWorld: BABYLON.Matr
 }
 
 // AI-generated: cat loading/swapping
-let activePreset: CatPreset | "" = "";
 let disposeCat: (() => void) | undefined;
 let applyCatSettings: (() => void) | undefined;
 const modelSelect = document.getElementById("cat-model") as HTMLSelectElement;
@@ -348,7 +347,6 @@ const status = document.getElementById("status")!;
 // the functions for scaling and translation were written by hand. 
 // AI-generated: select assets, keep imports isolated, and clean up on switch or failure.
 async function loadCat(preset: CatPreset) {
-  // AI-generated: the disabled dropdown also serves as the loading guard.
   if (modelSelect.disabled) return;
   modelSelect.disabled = true;
   status.textContent = "Loading cat…";
@@ -427,7 +425,7 @@ async function loadCat(preset: CatPreset) {
 
       // AI generated code for adjusting rotation speed and size
       var animationTime = time * settings.animationSpeed;
-      // original animation idea using sine waves was student written, but 
+      // original animation idea using sine waves was student written, but to make it adjustable ai assistance was used. 
       var headAngle = Math.sin(animationTime * 3) * 0.1;
       var tailAngle = Math.sin(animationTime * 4) * 0.3;
       var walkAngle = Math.sin(animationTime * 5) * 0.3;
@@ -518,7 +516,6 @@ async function loadCat(preset: CatPreset) {
       scene.unregisterBeforeRender(update);
       container!.dispose();
     };
-    activePreset = preset;
     modelSelect.value = preset;
     status.textContent = "";
   } finally {
@@ -549,7 +546,7 @@ function resetCamera() {
 
 // AI-generated: connect the controls once. Model switches replace only the active cat.
 setupControls(updateCustomization, resetCamera, loadCat);
-void loadCat("short");
+void loadCat("medium");
 
 // Render the scene continuously
 engine.runRenderLoop(() => {
