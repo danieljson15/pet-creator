@@ -36,10 +36,23 @@ light.intensity = 0.75;
 
 // AI implementation to import picture from directory. 
 var texture = new BABYLON.Texture(
-    `${import.meta.env.BASE_URL}textures/test.png`,
-    scene,
-    true,
-    false
+    `${import.meta.env.BASE_URL}textures/cat_base_texture.jpeg`,
+    scene, true, false
+);
+
+var faceTexture = new BABYLON.Texture(
+    `${import.meta.env.BASE_URL}textures/cat_face_texture.jpeg`,
+    scene, true, false
+);
+
+var blendMask = new BABYLON.Texture(
+    `${import.meta.env.BASE_URL}textures/cat_blend_mask.jpeg`,
+    scene, true, false
+);
+
+var blackMask = new BABYLON.Texture(
+    `${import.meta.env.BASE_URL}textures/black_mask.png`,
+    scene, true, false
 );
 // skybox declaration, everything other than loading the cubemap student written
 var skybox = BABYLON.MeshBuilder.CreateBox(
@@ -113,10 +126,15 @@ var fragment_shader = `
   uniform sampler2D mainTexture;
   uniform samplerCube reflectionTexture;
   uniform float reflectivity;
+  uniform sampler2D faceTexture;
+  uniform sampler2D blendMask;
 
 
   void main() {
-    vec3 textureColor = texture2D(mainTexture, vUV).rgb;
+    vec3 baseColor = texture2D(mainTexture, vUV).rgb;
+    vec3 faceColor = texture2D(faceTexture, vUV).rgb;
+    float mask = texture2D(blendMask, vUV).r;
+    vec3 textureColor = (1.0 - mask) * baseColor + mask * faceColor;
     vec3 n = normalize(worldNormal);
     vec3 l = normalize(-lightDirection);
     vec3 v = normalize(viewPosition - worldPos);
@@ -126,7 +144,7 @@ var fragment_shader = `
     if (diffuse <= 0.0){
     specular = 0.0;}
     vec3 c = lightIntensity * diffuse * textureColor;
-    vec3 ambient = ambientIntensity * ambientColor;
+    vec3 ambient = ambientIntensity * ambientColor * textureColor;
     vec3 specularLight = lightIntensity * specular * specularColor;
     vec3 fillL = normalize(-fillLightDirection);
     float fillDiffuse = max(0.0, dot(n, fillL));
@@ -237,14 +255,16 @@ function createShaderMaterial(name: string){
       fragmentSource: fragment_shader
     },
     {
-      attributes: ["position", 'normal', 'uv'],
+      attributes: ['position', 'normal', 'uv'],
       uniforms: ['myWorld', 'view', 'projection', 'surfaceColor', 'lightDirection', 'lightIntensity', 'ambientIntensity', 'ambientColor', 'viewPosition', 'shininess', 'specularColor', 'fillLightDirection', 'fillLightIntensity'],
-      samplers: ["mainTexture", "reflectionTexture"]
+      samplers: ['mainTexture', 'reflectionTexture', 'faceTexture', 'blendMask']
     }
 );
   shaderMaterial.setTexture("mainTexture", texture);
-  shaderMaterial.setFloat("reflectivity", 0.1);
+  shaderMaterial.setFloat("reflectivity", 0.0);
   shaderMaterial.setTexture("reflectionTexture", skyboxMaterial.reflectionTexture);
+  shaderMaterial.setTexture("faceTexture", faceTexture);
+  shaderMaterial.setTexture("blendMask", blackMask);
   return shaderMaterial
 
 }
@@ -345,6 +365,7 @@ async function loadCat() {
   headPart.scaling.x = 1.3;
   headPart.scaling.y = 1.3;
   headPart.scaling.z = 1.3;
+  headPart.material.setTexture("blendMask", blendMask);
 
     // student written, look at comments for helper functions to see how ai was used. 
   function update() {
