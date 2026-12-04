@@ -34,21 +34,54 @@ const light = new BABYLON.DirectionalLight(
 
 light.intensity = 0.75;
 
+// AI implementation to import picture from directory. 
+var texture = new BABYLON.Texture(
+    `${import.meta.env.BASE_URL}textures/test.png`,
+    scene,
+    true,
+    false
+);
+// skybox declaration, everything other than loading the cubemap student written
+var skybox = BABYLON.MeshBuilder.CreateBox(
+    "skyBox",
+    {size: 1000.0},
+    scene
+);
+
+
+var skyboxMaterial = new BABYLON.StandardMaterial("skyBox", scene);
+skyboxMaterial.backFaceCulling = false;
+
+skyboxMaterial.reflectionTexture = new BABYLON.CubeTexture(
+    `${import.meta.env.BASE_URL}textures/skybox`,
+    scene
+);
+
+skyboxMaterial.reflectionTexture.coordinatesMode = BABYLON.Texture.SKYBOX_MODE;
+
+skyboxMaterial.diffuseColor = new BABYLON.Color3(0, 0, 0);
+skyboxMaterial.specularColor = new BABYLON.Color3(0, 0, 0);
+
+skybox.material = skyboxMaterial;
+
 // Vertex shader (student written)
 var vertex_shader = `
   precision highp float;
 
   attribute vec3 position;
   attribute vec3 normal;
+  attribute vec2 uv;
 
   varying vec3 worldNormal;
   varying vec3 worldPos;
+  varying vec2 vUV;
 
   uniform mat4 myWorld;
   uniform mat4 view;
   uniform mat4 projection;
 
   void main() {
+    vUV = uv;
     vec4 p = vec4(position, 1.);
     mat3 normalMatrix = mat3(myWorld);
     worldNormal = normalMatrix * normal;
@@ -65,6 +98,7 @@ var fragment_shader = `
 
   varying vec3 worldNormal;
   varying vec3 worldPos;
+  varying vec2 vUV;
 
   uniform vec3 surfaceColor;
   uniform vec3 lightDirection;
@@ -76,9 +110,13 @@ var fragment_shader = `
   uniform vec3 specularColor;
   uniform vec3 fillLightDirection;
   uniform float fillLightIntensity;
+  uniform sampler2D mainTexture;
+  uniform samplerCube reflectionTexture;
+  uniform float reflectivity;
 
 
   void main() {
+    vec3 textureColor = texture2D(mainTexture, vUV).rgb;
     vec3 n = normalize(worldNormal);
     vec3 l = normalize(-lightDirection);
     vec3 v = normalize(viewPosition - worldPos);
@@ -87,14 +125,18 @@ var fragment_shader = `
     float specular = pow(max(0.0, dot(n, h)), shininess);
     if (diffuse <= 0.0){
     specular = 0.0;}
-    vec3 c = lightIntensity * diffuse * surfaceColor;
+    vec3 c = lightIntensity * diffuse * textureColor;
     vec3 ambient = ambientIntensity * ambientColor;
     vec3 specularLight = lightIntensity * specular * specularColor;
     vec3 fillL = normalize(-fillLightDirection);
     float fillDiffuse = max(0.0, dot(n, fillL));
-    vec3 fillColor = fillLightIntensity * fillDiffuse * surfaceColor;
+    vec3 fillColor = fillLightIntensity * fillDiffuse * textureColor;
     vec3 finalColor = c + ambient + specularLight + fillColor;
-    gl_FragColor = vec4(finalColor, 1.0);
+    vec3 viewDirection = normalize(worldPos - viewPosition);
+    vec3 reflectionDir = reflect(viewDirection, n);
+    vec3 reflectionColor = textureCube(reflectionTexture, reflectionDir).rgb;
+    vec3 reflectedColor = (1.0 - reflectivity) * finalColor + reflectivity * reflectionColor;
+    gl_FragColor = vec4(reflectedColor, 1.0);
     
   }
 `;
@@ -195,10 +237,14 @@ function createShaderMaterial(name: string){
       fragmentSource: fragment_shader
     },
     {
-      attributes: ["position", 'normal'],
-      uniforms: ['myWorld', 'view', 'projection', 'surfaceColor', 'lightDirection', 'lightIntensity', 'ambientIntensity', 'ambientColor', 'viewPosition', 'shininess', 'specularColor', 'fillLightDirection', 'fillLightIntensity']
+      attributes: ["position", 'normal', 'uv'],
+      uniforms: ['myWorld', 'view', 'projection', 'surfaceColor', 'lightDirection', 'lightIntensity', 'ambientIntensity', 'ambientColor', 'viewPosition', 'shininess', 'specularColor', 'fillLightDirection', 'fillLightIntensity'],
+      samplers: ["mainTexture", "reflectionTexture"]
     }
 );
+  shaderMaterial.setTexture("mainTexture", texture);
+  shaderMaterial.setFloat("reflectivity", 0.1);
+  shaderMaterial.setTexture("reflectionTexture", skyboxMaterial.reflectionTexture);
   return shaderMaterial
 
 }
