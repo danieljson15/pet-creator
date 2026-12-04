@@ -93,20 +93,24 @@ var fragment_shader = `
     
   }
 `;
-
-// Custom shader material (student written)
-var shaderMaterial = new BABYLON.ShaderMaterial(
-  "petMaterial",
-  scene,
-  {
-    vertexSource: vertex_shader,
-    fragmentSource: fragment_shader
-  },
-  {
-    attributes: ["position", 'normal'],
-    uniforms: ['myWorld', 'view', 'projection', 'surfaceColor', 'lightDirection', 'lightIntensity', 'ambientIntensity', 'ambientColor', 'viewPosition', 'shininess', 'specularColor']
-  }
+// student written, modularized function to implement custom shaders for each part of the model. 
+function createShaderMaterial(name: string){
+  // Custom shader material (student written)
+  var shaderMaterial = new BABYLON.ShaderMaterial(
+    "petMaterial",
+    scene,
+    {
+      vertexSource: vertex_shader,
+      fragmentSource: fragment_shader
+    },
+    {
+      attributes: ["position", 'normal'],
+      uniforms: ['myWorld', 'view', 'projection', 'surfaceColor', 'lightDirection', 'lightIntensity', 'ambientIntensity', 'ambientColor', 'viewPosition', 'shininess', 'specularColor']
+    }
 );
+  return shaderMaterial
+
+}
 
 // student written
 function makeTranslationMatrix(x: number, y: number, z: number) {
@@ -223,10 +227,10 @@ async function loadCat() {
   var translation = new BABYLON.Vector3(head.position.x, head.position.y, head.position.z);
 
   var myWorld = composeWorldMatrix(scaling, rotation, translation);
-  
+  var shaderMaterial = createShaderMaterial("petMaterial");
   shaderMaterial.setMatrix("myWorld", myWorld);
   head.material = shaderMaterial;
-
+  
   // student written
   function update() {
     var time = performance.now() / 1000;
