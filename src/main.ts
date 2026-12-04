@@ -25,14 +25,14 @@ var camera = new BABYLON.ArcRotateCamera(
 
 camera.attachControl(canvas, true);
 
-// Temporary lighting for default materials
+// student written
 const light = new BABYLON.DirectionalLight(
   "light",
-  new BABYLON.Vector3(1, -1, -1),
+  new BABYLON.Vector3(-1, -1, -1),
   scene
 );
 
-light.intensity = 1;
+light.intensity = 0.75;
 
 // Vertex shader (student written)
 var vertex_shader = `
@@ -59,7 +59,7 @@ var vertex_shader = `
   }
 `;
 
-// Fragment shader (student written)
+// Fragment shader (student written, but fill lighting implementation was ai-assisted)
 var fragment_shader = `
   precision highp float;
 
@@ -74,6 +74,8 @@ var fragment_shader = `
   uniform vec3 viewPosition;
   uniform float shininess;
   uniform vec3 specularColor;
+  uniform vec3 fillLightDirection;
+  uniform float fillLightIntensity;
 
 
   void main() {
@@ -88,7 +90,10 @@ var fragment_shader = `
     vec3 c = lightIntensity * diffuse * surfaceColor;
     vec3 ambient = ambientIntensity * ambientColor;
     vec3 specularLight = lightIntensity * specular * specularColor;
-    vec3 finalColor = c + ambient + specularLight;
+    vec3 fillL = normalize(-fillLightDirection);
+    float fillDiffuse = max(0.0, dot(n, fillL));
+    vec3 fillColor = fillLightIntensity * fillDiffuse * surfaceColor;
+    vec3 finalColor = c + ambient + specularLight + fillColor;
     gl_FragColor = vec4(finalColor, 1.0);
     
   }
@@ -191,7 +196,7 @@ function createShaderMaterial(name: string){
     },
     {
       attributes: ["position", 'normal'],
-      uniforms: ['myWorld', 'view', 'projection', 'surfaceColor', 'lightDirection', 'lightIntensity', 'ambientIntensity', 'ambientColor', 'viewPosition', 'shininess', 'specularColor']
+      uniforms: ['myWorld', 'view', 'projection', 'surfaceColor', 'lightDirection', 'lightIntensity', 'ambientIntensity', 'ambientColor', 'viewPosition', 'shininess', 'specularColor', 'fillLightDirection', 'fillLightIntensity']
     }
 );
   return shaderMaterial
@@ -202,18 +207,23 @@ function createShaderMaterial(name: string){
 function updateLighting(material: BABYLON.ShaderMaterial){
   material.setVector3("lightDirection", light.direction);
   material.setFloat("lightIntensity", light.intensity);
-  material.setColor3("surfaceColor", new BABYLON.Color3(0.8, 0.6, 0.4));
-  material.setFloat("ambientIntensity", 0.1);
+  material.setColor3("surfaceColor", new BABYLON.Color3(0.8, 0.8, 0.8));
+  material.setFloat("ambientIntensity", 0.2);
   material.setColor3("ambientColor", light.diffuse);
   material.setVector3("viewPosition", camera.position);
-  material.setFloat("shininess", 50.0);
-  material.setColor3("specularColor", new BABYLON.Color3(1, 1, 1));
+  material.setFloat("shininess", 25.0);
+  material.setColor3("specularColor", new BABYLON.Color3(0.25, 0.25, 0.25));
+  material.setVector3("fillLightDirection", new BABYLON.Vector3(1, -0.5, 1));
+  material.setFloat("fillLightIntensity", 0.25);
 }
 
 // originally student written, used ai to help figure out the best way to modularize the code though. 
-function updateTransformation(material: BABYLON.ShaderMaterial, scaling: BABYLON.Vector3, rotation: BABYLON.Vector3, translation: BABYLON.Vector3){
-  var myWorld = composeWorldMatrix(scaling, rotation, translation);
-  material.setMatrix('myWorld', myWorld);
+function updateTransformation(material: BABYLON.ShaderMaterial, scaling: BABYLON.Vector3, rotation: BABYLON.Vector3, translation: BABYLON.Vector3, parentWorld: BABYLON.Matrix){
+  var localMatrix = composeWorldMatrix(scaling, rotation, translation);
+  var worldMatrix = applyParentMatrix(localMatrix, parentWorld);
+
+  material.setMatrix('myWorld', worldMatrix);
+  return worldMatrix;
 }
 
 // originally student written, used ai to help figure out the best way to modularize the code though. 
@@ -242,7 +252,7 @@ function applyParentMatrix(childLocal: BABYLON.Matrix, parentWorld: BABYLON.Matr
   return childWorld;
 }
 
-// Import cat model. AI assisted boilerplate code. 
+// Import cat model. AI modified boilerplate code. 
 // the functions for scaling and translation were written by hand. 
 async function loadCat() {
   await BABYLON.SceneLoader.ImportMeshAsync(
@@ -262,10 +272,8 @@ async function loadCat() {
   const frontRightLeg = scene.getMeshByName("FrontRightLeg")!;
   const backLeftLeg = scene.getMeshByName("BackLeftLeg")!;
   const backRightLeg = scene.getMeshByName("BackRightLeg")!;
+  const root = scene.getTransformNodeByName("CatRoot")!;
 
-
-  // parent child hierarchy, lab 5 bonus was main inspiration
-  // NEED TO IMPLEMENT, EASIER TO DO IN BLENDER
 
   // student written, look at comments for helper functions to see how ai was used. 
   var bodyPart = createBodyPart(body);
@@ -279,15 +287,56 @@ async function loadCat() {
   var backLeftLegPart = createBodyPart(backLeftLeg);
   var backRightLegPart = createBodyPart(backRightLeg);
 
-  // student written
+  // AI assisted, reviewed (helps with calculations when setting up parent child relationships)
+  var rootWorld = BABYLON.Matrix.FromArray(
+    makeTranslationMatrix(
+        root.position.x,
+        root.position.y,
+        root.position.z
+    )
+);
+
+  headPart.scaling.x = 1.3;
+  headPart.scaling.y = 1.3;
+  headPart.scaling.z = 1.3;
+
+    // student written, look at comments for helper functions to see how ai was used. 
   function update() {
     var time = performance.now() / 1000;
 
-  }
-  scene.registerBeforeRender(update)
+    headPart.rotation.z = Math.sin(time * 3) * 0.1;
+    tailPart.rotation.x = Math.sin(time * 4) * 0.3;
 
+    var bodyWorld = updateTransformation(bodyPart.material, bodyPart.scaling, bodyPart.rotation, bodyPart.translation, rootWorld);
 
+    var headWorld = updateTransformation(headPart.material, headPart.scaling, headPart.rotation, headPart.translation, bodyWorld);
 
+    var leftEarWorld = updateTransformation(leftEarPart.material, leftEarPart.scaling, leftEarPart.rotation, leftEarPart.translation, headWorld);
+
+    var rightEarWorld = updateTransformation(rightEarPart.material, rightEarPart.scaling, rightEarPart.rotation, rightEarPart.translation, headWorld);
+
+    var tailWorld = updateTransformation(tailPart.material, tailPart.scaling, tailPart.rotation, tailPart.translation, bodyWorld);
+
+    var frontLeftLegWorld = updateTransformation(frontLeftLegPart.material, frontLeftLegPart.scaling, frontLeftLegPart.rotation, frontLeftLegPart.translation, bodyWorld);
+
+    var frontRightLegWorld = updateTransformation(frontRightLegPart.material, frontRightLegPart.scaling, frontRightLegPart.rotation, frontRightLegPart.translation, bodyWorld);
+
+    var backLeftLegWorld = updateTransformation(backLeftLegPart.material, backLeftLegPart.scaling, backLeftLegPart.rotation, backLeftLegPart.translation, bodyWorld);
+
+    var backRightLegWorld = updateTransformation(backRightLegPart.material, backRightLegPart.scaling, backRightLegPart.rotation, backRightLegPart.translation, bodyWorld);
+
+    updateLighting(bodyPart.material);
+    updateLighting(headPart.material);
+    updateLighting(leftEarPart.material);
+    updateLighting(rightEarPart.material);
+    updateLighting(tailPart.material);
+    updateLighting(frontLeftLegPart.material);
+    updateLighting(frontRightLegPart.material);
+    updateLighting(backLeftLegPart.material);
+    updateLighting(backRightLegPart.material);
+}
+
+scene.registerBeforeRender(update);
 
 }
 
