@@ -8,7 +8,7 @@ const canvas = document.querySelector<HTMLCanvasElement>("#renderCanvas")!;
 
 const engine = new BABYLON.Engine(canvas, true);
 const scene = new BABYLON.Scene(engine);
-// Match the scene's coordinate system to the imported GLB model, which is right handed
+// match the scene's coordinate system to the imported GLB model, which is right handed
 scene.useRightHandedSystem = true;
 
 scene.clearColor = new BABYLON.Color4(0.9, 0.9, 0.9, 1);
@@ -93,24 +93,7 @@ var fragment_shader = `
     
   }
 `;
-// student written, modularized function to implement custom shaders for each part of the model. 
-function createShaderMaterial(name: string){
-  // Custom shader material (student written)
-  var shaderMaterial = new BABYLON.ShaderMaterial(
-    "petMaterial",
-    scene,
-    {
-      vertexSource: vertex_shader,
-      fragmentSource: fragment_shader
-    },
-    {
-      attributes: ["position", 'normal'],
-      uniforms: ['myWorld', 'view', 'projection', 'surfaceColor', 'lightDirection', 'lightIntensity', 'ambientIntensity', 'ambientColor', 'viewPosition', 'shininess', 'specularColor']
-    }
-);
-  return shaderMaterial
 
-}
 
 // student written
 function makeTranslationMatrix(x: number, y: number, z: number) {
@@ -196,6 +179,69 @@ function composeWorldMatrix(scaling: BABYLON.Vector3, rotation: BABYLON.Vector3,
   return worldMatrix;
 }
 
+// student written, modularized function to implement custom shaders for each part of the model. 
+function createShaderMaterial(name: string){
+  // Custom shader material (student written)
+  var shaderMaterial = new BABYLON.ShaderMaterial(
+    name,
+    scene,
+    {
+      vertexSource: vertex_shader,
+      fragmentSource: fragment_shader
+    },
+    {
+      attributes: ["position", 'normal'],
+      uniforms: ['myWorld', 'view', 'projection', 'surfaceColor', 'lightDirection', 'lightIntensity', 'ambientIntensity', 'ambientColor', 'viewPosition', 'shininess', 'specularColor']
+    }
+);
+  return shaderMaterial
+
+}
+
+// originally student written, used ai to help figure out the best way to modularize the code though. 
+function updateLighting(material: BABYLON.ShaderMaterial){
+  material.setVector3("lightDirection", light.direction);
+  material.setFloat("lightIntensity", light.intensity);
+  material.setColor3("surfaceColor", new BABYLON.Color3(0.8, 0.6, 0.4));
+  material.setFloat("ambientIntensity", 0.1);
+  material.setColor3("ambientColor", light.diffuse);
+  material.setVector3("viewPosition", camera.position);
+  material.setFloat("shininess", 50.0);
+  material.setColor3("specularColor", new BABYLON.Color3(1, 1, 1));
+}
+
+// originally student written, used ai to help figure out the best way to modularize the code though. 
+function updateTransformation(material: BABYLON.ShaderMaterial, scaling: BABYLON.Vector3, rotation: BABYLON.Vector3, translation: BABYLON.Vector3){
+  var myWorld = composeWorldMatrix(scaling, rotation, translation);
+  material.setMatrix('myWorld', myWorld);
+}
+
+// originally student written, used ai to help figure out the best way to modularize the code though. 
+function createBodyPart(mesh: BABYLON.AbstractMesh) {
+    var scaling = new BABYLON.Vector3(1, 1, 1);
+    var rotation = new BABYLON.Vector3(0, 0, 0);
+    var translation = new BABYLON.Vector3(
+        mesh.position.x,
+        mesh.position.y,
+        mesh.position.z
+    );
+
+    var material = createShaderMaterial(mesh.name + "Material");
+    mesh.material = material;
+    return {
+        material,
+        scaling,
+        rotation,
+        translation
+    };
+}
+
+// student written
+function applyParentMatrix(childLocal: BABYLON.Matrix, parentWorld: BABYLON.Matrix){
+  var childWorld = childLocal.multiply(parentWorld);
+  return childWorld;
+}
+
 // Import cat model. AI assisted boilerplate code. 
 // the functions for scaling and translation were written by hand. 
 async function loadCat() {
@@ -221,30 +267,21 @@ async function loadCat() {
   // parent child hierarchy, lab 5 bonus was main inspiration
   // NEED TO IMPLEMENT, EASIER TO DO IN BLENDER
 
-  // student written
-  var scaling = new BABYLON.Vector3(head.scaling.x, head.scaling.y, head.scaling.z);
-  var rotation = new BABYLON.Vector3(0, 0, 0);
-  var translation = new BABYLON.Vector3(head.position.x, head.position.y, head.position.z);
+  // student written, look at comments for helper functions to see how ai was used. 
+  var bodyPart = createBodyPart(body);
+  var headPart = createBodyPart(head);
+  var leftEarPart = createBodyPart(leftEar);
+  var rightEarPart = createBodyPart(rightEar);
+  var tailPart = createBodyPart(tail);
 
-  var myWorld = composeWorldMatrix(scaling, rotation, translation);
-  var shaderMaterial = createShaderMaterial("petMaterial");
-  shaderMaterial.setMatrix("myWorld", myWorld);
-  head.material = shaderMaterial;
-  
+  var frontLeftLegPart = createBodyPart(frontLeftLeg);
+  var frontRightLegPart = createBodyPart(frontRightLeg);
+  var backLeftLegPart = createBodyPart(backLeftLeg);
+  var backRightLegPart = createBodyPart(backRightLeg);
+
   // student written
   function update() {
     var time = performance.now() / 1000;
-    rotation.z = Math.sin(time * 3) * 0.1;
-    var myWorld = composeWorldMatrix(scaling, rotation, translation);
-    shaderMaterial.setMatrix("myWorld", myWorld);
-    shaderMaterial.setVector3("lightDirection", light.direction);
-    shaderMaterial.setFloat("lightIntensity", light.intensity);
-    shaderMaterial.setColor3("surfaceColor", new BABYLON.Color3(0.8, 0.6, 0.4));
-    shaderMaterial.setFloat("ambientIntensity", 0.1);
-    shaderMaterial.setColor3("ambientColor", light.diffuse);
-    shaderMaterial.setVector3("viewPosition", camera.position);
-    shaderMaterial.setFloat("shininess", 50.0);
-    shaderMaterial.setColor3("specularColor", new BABYLON.Color3(1, 1, 1));
 
   }
   scene.registerBeforeRender(update)
