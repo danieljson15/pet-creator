@@ -4,6 +4,10 @@
 // parts involving setup and importing files was mostly ai boilerplate code that was modifed. 
 // i've explicitly added comments where AI was used, which was mostly in hooking up the 3d programming implementation to the frontend components. 
 import "./style.css";
+// AI-generated experimental photo-upload feature.
+import { setupPhotoUpload } from "./photoUpload";
+// AI-generated experimental fur-upload feature.
+import { setupFurUpload } from "./furUpload";
 // AI-generated boilerplate
 import { settings, setupControls } from "./controls";
 // AI-generated: dropdown preset names.
@@ -17,6 +21,10 @@ const engine = new BABYLON.Engine(canvas, true);
 const scene = new BABYLON.Scene(engine);
 // match the scene's coordinate system to the imported GLB model, which is right handed
 scene.useRightHandedSystem = true;
+
+// AI-generated experimental photo-upload controls.
+const photoUpload = setupPhotoUpload(scene);
+const furUpload = setupFurUpload(scene); // AI-generated experimental controls.
 
 
 // Camera setup (student written)
@@ -510,6 +518,15 @@ async function loadCat(preset: CatPreset) {
     // AI-generated to avoid registering newly created materials/textures twice.
     container.removeAllFromScene();
     container.addAllToScene();
+    // AI-generated: connect the optional upload to the newly loaded head.
+    photoUpload.attach(headPart.material, faceTexture);
+    // AI-generated: replace the fur input for cat materials only, including the head and tufts.
+    const furMaterials = [bodyPart.material, headPart.material, leftEarPart.material,
+      rightEarPart.material, tailPart.material, frontLeftLegPart.material,
+      frontRightLegPart.material, backLeftLegPart.material, backRightLegPart.material];
+    if (leftTuftPart) furMaterials.push(leftTuftPart.material);
+    if (rightTuftPart) furMaterials.push(rightTuftPart.material);
+    furUpload.attach(furMaterials, texture);
     scene.registerBeforeRender(update);
     applyCatSettings = applySettings;
     disposeCat = () => {
